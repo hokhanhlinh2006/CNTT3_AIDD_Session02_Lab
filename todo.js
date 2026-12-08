@@ -166,10 +166,22 @@ function handleRename(args) {
   console.log(`Đã đổi tên #${item.id}: ${item.title}`);
 }
 
+function handleDelete(args) {
+  const id = parseId(args[0]);
+  const data = loadData();
+  const index = data.todos.findIndex((t) => t.id === id);
+  if (index === -1) {
+    fail(`Lỗi: Không tìm thấy việc #${id}.`);
+  }
+  const [removed] = data.todos.splice(index, 1);
+  saveData(data);
+  console.log(`Đã xóa #${removed.id}: ${removed.title}`);
+}
+
 function main() {
   const [command, ...rest] = process.argv.slice(2);
   if (!command) {
-    fail('Lỗi: Thiếu lệnh. Cách dùng: node todo.js <add|list|done|rename> [tham số]');
+    fail('Lỗi: Thiếu lệnh. Cách dùng: node todo.js <add|list|done|rename|delete> [tham số]');
   }
   switch (command) {
     case 'add':
@@ -184,8 +196,11 @@ function main() {
     case 'rename':
       handleRename(rest);
       break;
+    case 'delete':
+      handleDelete(rest);
+      break;
     default:
-      fail(`Lỗi: Không hỗ trợ lệnh "${command}". Cách dùng: node todo.js <add|list|done|rename> [tham số]`);
+      fail(`Lỗi: Không hỗ trợ lệnh "${command}". Cách dùng: node todo.js <add|list|done|rename|delete> [tham số]`);
   }
 }
 
