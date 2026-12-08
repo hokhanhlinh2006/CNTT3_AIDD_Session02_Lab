@@ -51,11 +51,62 @@ function parseId(rawId) {
   return Number(rawId);
 }
 
+/**
+ * Kiểm tra và chuẩn hóa ngày hạn theo định dạng YYYY-MM-DD (không phụ thuộc múi giờ).
+ */
+function parseDueDate(rawDue) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawDue);
+  if (!match) {
+    fail('Lỗi: Ngày hạn phải có dạng YYYY-MM-DD.');
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    fail('Lỗi: Ngày hạn không hợp lệ.');
+  }
+  const date = new Date(Date.UTC(year, month - 1, day));
+  date.setUTCFullYear(year);
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    fail('Lỗi: Ngày hạn không tồn tại trong lịch.');
+  }
+  return rawDue;
+}
+
 function handleAdd(args) {
-  const title = args[0];
+  const positional = [];
+  let due = null;
+
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--due') {
+      if (due !== null) {
+        fail('Lỗi: Chỉ được truyền một lần --due.');
+      }
+      if (i + 1 >= args.length || args[i + 1].trim() === '') {
+        fail('Lỗi: Thiếu ngày hạn sau --due.');
+      }
+      due = parseDueDate(args[i + 1].trim());
+      i += 1;
+    } else if (arg.startsWith('--')) {
+      fail(`Lỗi: Không hỗ trợ tùy chọn "${arg}".`);
+    } else {
+      positional.push(arg);
+    }
+  }
+
+  const title = positional[0];
   if (typeof title !== 'string' || title.trim() === '') {
     fail('Lỗi: Tên việc không được để trống.');
   }
+  if (positional.length > 1) {
+    fail('Lỗi: Tham số không hợp lệ cho lệnh add.');
+  }
+
   const cleanTitle = title.trim();
   const data = loadData();
   const item = {
@@ -63,6 +114,9 @@ function handleAdd(args) {
     title: cleanTitle,
     done: false,
   };
+  if (due !== null) {
+    item.due = due;
+  }
   data.nextId += 1;
   data.todos.push(item);
   saveData(data);
@@ -78,7 +132,8 @@ function handleList() {
   const sorted = [...data.todos].sort((a, b) => a.id - b.id);
   for (const item of sorted) {
     const mark = item.done ? '[x]' : '[ ]';
-    console.log(`#${item.id} ${mark} ${item.title}`);
+    const dueSuffix = item.due ? ` (hạn ${item.due})` : '';
+    console.log(`#${item.id} ${mark} ${item.title}${dueSuffix}`);
   }
 }
 
